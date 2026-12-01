@@ -514,12 +514,12 @@ async fn editing_a_post_keeps_or_replaces_its_subject() {
     engine.edit_message(CHANNEL, "m0030", "body").await.unwrap();
     engine.store().upsert_messages(&[root.clone()]).unwrap();
     engine
-        .edit_post_html(CHANNEL, "m0030", "<p>body</p>", &[], Some(" New plan "))
+        .edit_post_html(CHANNEL, "m0030", "<p>body</p>", &[], Some(" New plan "), &[])
         .await
         .unwrap();
     engine.store().upsert_messages(&[root.clone()]).unwrap();
     engine
-        .edit_post_html(CHANNEL, "m0030", "<p>body</p>", &[], Some(""))
+        .edit_post_html(CHANNEL, "m0030", "<p>body</p>", &[], Some(""), &[])
         .await
         .unwrap();
     let cleared = engine
@@ -537,7 +537,7 @@ async fn editing_a_post_keeps_or_replaces_its_subject() {
         .unwrap()
         .message_id;
     engine
-        .edit_post_html(CHANNEL, &reply_id, "<p>body</p>", &[], Some(""))
+        .edit_post_html(CHANNEL, &reply_id, "<p>body</p>", &[], Some(""), &[])
         .await
         .unwrap();
 

@@ -138,9 +138,11 @@ impl Composer {
         self.previous_value = self.input.read(cx).value().to_string();
     }
     pub(super) fn files_allowed(&self) -> bool {
-        self.conversation_id
-            .as_deref()
-            .is_some_and(|conversation_id| !conversation_id.is_empty())
+        self.editing.is_none()
+            && self
+                .conversation_id
+                .as_deref()
+                .is_some_and(|conversation_id| !conversation_id.is_empty())
     }
     pub(super) fn cancel_uploads(&mut self) {
         for (_, handle) in self.uploads.drain() {
@@ -247,17 +249,16 @@ impl Composer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.editing.is_none() {
-            match paste_action(item) {
-                PasteAction::Text => {}
-                PasteAction::Files(paths) => {
-                    self.add_paths(paths, window, cx);
-                    return true;
-                }
-                PasteAction::Image(pasted) => {
-                    self.add_pasted_image(pasted, window, cx);
-                    return true;
-                }
+        match paste_action(item) {
+            PasteAction::Text => {}
+            PasteAction::Files(paths) if self.editing.is_none() => {
+                self.add_paths(paths, window, cx);
+                return true;
+            }
+            PasteAction::Files(_) => {}
+            PasteAction::Image(pasted) => {
+                self.add_pasted_image(pasted, window, cx);
+                return true;
             }
         }
         let Some(text) = item.text() else {

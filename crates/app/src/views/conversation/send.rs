@@ -712,6 +712,7 @@ impl ConversationView {
                         &sent.html(),
                         &sent.mentions,
                         subject.as_deref(),
+                        &sent.extras().images,
                     )
                     .await
                     .map_err(|error| short_error(&error))

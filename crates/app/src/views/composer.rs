@@ -1025,10 +1025,11 @@ impl Composer {
     fn restore_draft_before_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.draft_before_edit.take() {
             Some((outgoing, image_ids)) => {
-                let image_ids = image_ids
+                let image_ids: Vec<u64> = image_ids
                     .into_iter()
                     .filter(|id| self.tray.image(*id).is_some())
                     .collect();
+                self.tray.discard_images_except(&image_ids);
                 self.set_post_subject(outgoing.subject.as_deref().unwrap_or_default(), window, cx);
                 self.restore_content(&outgoing, image_ids, window, cx);
             }
@@ -1089,11 +1090,7 @@ impl Composer {
             reply: self.reply.clone(),
             edit: self.editing.clone(),
             link_preview: self.link.shown().filter(|_| attachments_apply).cloned(),
-            images: if attachments_apply {
-                self.tray.images_in(&image_ids)
-            } else {
-                Vec::new()
-            },
+            images: self.tray.images_in(&image_ids),
             files: if attachments_apply {
                 self.tray.outgoing_files()
             } else {

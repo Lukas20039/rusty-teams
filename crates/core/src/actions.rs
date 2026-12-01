@@ -1,12 +1,14 @@
 use chatsvc::{ConversationRef, read_horizon};
 use chrono::{DateTime, Duration, Utc};
 use graph::{
-    FileReference, MessageExtras, MessageTarget, OutgoingMention, Recipient, UploadDestination,
+    FileReference, HostedImage, MessageExtras, MessageTarget, OutgoingMention, Recipient,
+    UploadDestination,
     UploadedFile, hosted_image_order,
 };
 use store::MessageRecord;
 
 use crate::avatars::GroupPicture;
+use crate::chat_send::{image_file_name, with_ams_images};
 use crate::engine::{Conversation, META_USER_ID, SyncEngine};
 use crate::error::{Error, Result};
 use crate::external_image::external_image_url;
@@ -810,11 +812,12 @@ impl<R: Remote> SyncEngine<R> {
         html: &str,
         mentions: &[MentionInput],
     ) -> Result<()> {
-        self.edit_post_html(conversation_id, message_id, html, mentions, None)
+        self.edit_post_html(conversation_id, message_id, html, mentions, None, &[])
             .await
     }
 
     /// `subject` replaces the subject of a channel post, an empty one removes it; `None` keeps it.
+    /// `images` are new pasted images, placed at their `../hostedContents/{n}/$value` tags.
     pub async fn edit_post_html(
         &self,
         conversation_id: &str,
@@ -822,9 +825,19 @@ impl<R: Remote> SyncEngine<R> {
         html: &str,
         mentions: &[MentionInput],
         subject: Option<&str>,
+        images: &[HostedImage],
     ) -> Result<()> {
         let conversation = self.resolve(conversation_id).await?;
-        let (mut html, mentions) = outgoing(&conversation, html, mentions)?;
+        let (html, mentions) = outgoing(&conversation, html, mentions)?;
+        let mut uploaded = Vec::new();
+        for image in images {
+            uploaded.push(
+                self.remote
+                    .upload_ams_image(conversation_id, &image.bytes, &image_file_name(image))
+                    .await?,
+            );
+        }
+        let mut html = with_ams_images(&html, &uploaded);
         let target = self.message_target(conversation_id, message_id)?;
         let mut extras = MessageExtras::default();
         let mut stored_subject = None;
