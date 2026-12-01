@@ -1,8 +1,8 @@
 use chatsvc::{ConversationRef, read_horizon};
 use chrono::{DateTime, Duration, Utc};
 use graph::{
-    FileReference, HostedImage, MessageExtras, MessageTarget, OutgoingMention, UploadDestination,
-    UploadedFile, hosted_image_order,
+    FileReference, MessageExtras, MessageTarget, OutgoingMention, UploadDestination, UploadedFile,
+    hosted_image_order,
 };
 use store::MessageRecord;
 
@@ -759,7 +759,7 @@ impl<R: Remote> SyncEngine<R> {
         html: &str,
         mentions: &[MentionInput],
         subject: Option<&str>,
-        images: &[HostedImage],
+        images: &[graph::HostedImage],
     ) -> Result<()> {
         let conversation = self.resolve(conversation_id).await?;
         let (html, mentions) = outgoing(&conversation, html, mentions)?;
