@@ -776,6 +776,9 @@ rail:
   agents:
     en: Agents
     de: Agents
+  onedrive:
+    en: OneDrive
+    de: OneDrive
   shortcut_activity:
     en: Open Activity
     de: Aktivität öffnen
@@ -2155,3 +2158,79 @@ regional:
     us:
       en: United States
       de: Vereinigte Staaten
+onedrive:
+  recent:
+    en: Recent
+    de: Zuletzt verwendet
+  my_files:
+    en: My files
+    de: Meine Dateien
+  shared:
+    en: Shared
+    de: Geteilt
+  libraries:
+    en: Libraries
+    de: Bibliotheken
+  open_web:
+    en: Open in OneDrive
+    de: In OneDrive öffnen
+  empty:
+    en: Nothing here yet.
+    de: Hier ist noch nichts.
+  not_connected:
+    en: not connected
+    de: nicht verbunden
+  link_copied:
+    en: Link copied
+    de: Link kopiert
+  folder_name:
+    en: Folder name
+    de: Ordnername
+  folder_failed:
+    en: Folder not created
+    de: Ordner nicht angelegt
+  upload_failed:
+    en: not uploaded
+    de: nicht hochgeladen
+  downloading:
+    en: Downloading
+    de: Lädt herunter
+  uploading:
+    en: Uploading
+    de: Lädt hoch
+  back:
+    en: Back
+    de: Zurück
+  edit_locally:
+    en: Edit locally
+    de: Lokal bearbeiten
+  edit_unavailable:
+    en: Only files in a library can be edited locally
+    de: Lokal bearbeiten geht nur mit Dateien aus einer Bibliothek
+  editing:
+    en: Editing locally, saves go back to OneDrive
+    de: Wird lokal bearbeitet, Speichern lädt zurück nach OneDrive
+  saved_online:
+    en: Saved to OneDrive
+    de: In OneDrive gespeichert
+  changed_online:
+    en: Not saved, the file changed online meanwhile
+    de: Nicht gespeichert, die Datei wurde inzwischen online geändert
+  your_copy:
+    en: Your version stays at
+    de: Deine Version liegt unter
+  download:
+    en: Download
+    de: Herunterladen
+  preview_loading:
+    en: Loading preview …
+    de: Vorschau wird geladen …
+  preview_failed:
+    en: No preview
+    de: Keine Vorschau
+  preview_demo:
+    en: previews need a signed-in account
+    de: die Vorschau braucht ein angemeldetes Konto
+  preview_more_pages:
+    en: The preview shows the first 40 pages, open the document for all of them
+    de: Die Vorschau zeigt die ersten 40 Seiten, für alle das Dokument öffnen

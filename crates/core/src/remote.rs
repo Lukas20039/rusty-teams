@@ -276,6 +276,10 @@ pub trait Remote {
         Err(Error::Unsupported("drive root"))
     }
 
+    async fn team_drive_root(&self, _team_id: &str) -> Result<DriveFolder> {
+        Err(Error::Unsupported("team drive root"))
+    }
+
     async fn cloud_file_reference(&self, _file: &CloudFile) -> Result<UploadedFile> {
         Err(Error::Unsupported("cloud files"))
     }
@@ -290,6 +294,24 @@ pub trait Remote {
 
     async fn resolve_drive_item(&self, _drive_id: &str, _item_id: &str) -> Result<SharedFile> {
         Err(Error::Unsupported("resolving a drive item"))
+    }
+
+    async fn drive_item_pdf(&self, _drive_id: &str, _item_id: &str) -> Result<Vec<u8>> {
+        Err(Error::Unsupported("PDF conversion"))
+    }
+
+    async fn drive_item_etag(&self, _drive_id: &str, _item_id: &str) -> Result<String> {
+        Err(Error::Unsupported("file versions"))
+    }
+
+    async fn replace_file(
+        &self,
+        _drive_id: &str,
+        _item_id: &str,
+        _bytes: &[u8],
+        _etag: &str,
+    ) -> Result<UploadedFile> {
+        Err(Error::Unsupported("replacing a file"))
     }
 
     async fn download_range(
@@ -1194,6 +1216,10 @@ impl Remote for Graph {
         Ok(Graph::drive_root(self, site_id).await?)
     }
 
+    async fn team_drive_root(&self, team_id: &str) -> Result<DriveFolder> {
+        Ok(Graph::team_drive_root(self, team_id).await?)
+    }
+
     async fn cloud_file_reference(&self, file: &CloudFile) -> Result<UploadedFile> {
         Ok(Graph::cloud_file_reference(self, file).await?)
     }
@@ -1208,6 +1234,24 @@ impl Remote for Graph {
 
     async fn resolve_drive_item(&self, drive_id: &str, item_id: &str) -> Result<SharedFile> {
         Ok(Graph::resolve_drive_item(self, drive_id, item_id).await?)
+    }
+
+    async fn drive_item_pdf(&self, drive_id: &str, item_id: &str) -> Result<Vec<u8>> {
+        Ok(Graph::drive_item_pdf(self, drive_id, item_id).await?)
+    }
+
+    async fn drive_item_etag(&self, drive_id: &str, item_id: &str) -> Result<String> {
+        Ok(Graph::drive_item_etag(self, drive_id, item_id).await?)
+    }
+
+    async fn replace_file(
+        &self,
+        drive_id: &str,
+        item_id: &str,
+        bytes: &[u8],
+        etag: &str,
+    ) -> Result<UploadedFile> {
+        Ok(Graph::replace_file(self, drive_id, item_id, bytes, etag).await?)
     }
 
     async fn download_range(
