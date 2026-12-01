@@ -2335,6 +2335,45 @@ async fn an_edit_keeps_the_images_and_files_of_the_original() {
 }
 
 #[tokio::test]
+async fn an_edit_uploads_new_pasted_images_to_ams() {
+    let fake = Arc::new(Fake::default());
+    let engine = chat_engine(&fake, small_pages()).await;
+    engine
+        .store()
+        .upsert_messages(&[store::MessageRecord {
+            conversation_id: CHAT.into(),
+            message_id: "m-img".into(),
+            created_at: base(),
+            body_html: "<p>old</p>".into(),
+            reactions_json: "[]".into(),
+            mentions_json: "[]".into(),
+            ..Default::default()
+        }])
+        .unwrap();
+    let pasted = HostedImage {
+        content_type: "image/png".to_owned(),
+        bytes: Arc::new(vec![1, 2, 3]),
+    };
+
+    let _ = engine
+        .edit_message_html(
+            CHAT,
+            "m-img",
+            "<p>new <img src=\"../hostedContents/1/$value\"></p>",
+            &[],
+            None,
+            &[pasted],
+        )
+        .await;
+
+    let calls = fake.calls();
+    assert!(calls.contains(&format!("ams upload {CHAT} image.png 3")));
+    let edit = calls.iter().find(|call| call.starts_with("edit")).unwrap();
+    assert!(edit.contains("itemid=\"0-ams\""));
+    assert!(!edit.contains("hostedContents/1"));
+}
+
+#[tokio::test]
 async fn an_edit_keeps_the_post_subject_unless_a_new_one_is_given() {
     let fake = Arc::new(Fake::default());
     let engine = chat_engine(&fake, small_pages()).await;
@@ -2354,7 +2393,7 @@ async fn an_edit_keeps_the_post_subject_unless_a_new_one_is_given() {
 
     for subject in [None, Some("  "), Some(" Code freeze ")] {
         let _ = engine
-            .edit_message_html(CHAT, "m-post", "<p>new</p>", &[], subject)
+            .edit_message_html(CHAT, "m-post", "<p>new</p>", &[], subject, &[])
             .await;
     }
 
@@ -2546,7 +2585,7 @@ async fn the_notes_chat_takes_every_write_without_a_graph_chat_lookup() {
         .await
         .unwrap();
     engine
-        .edit_message_html(NOTES_CHAT_ID, &sent.message_id, "edited", &[], None)
+        .edit_message_html(NOTES_CHAT_ID, &sent.message_id, "edited", &[], None, &[])
         .await
         .unwrap();
     engine

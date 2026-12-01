@@ -1876,10 +1876,11 @@ impl Composer {
     fn restore_draft_before_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.draft_before_edit.take() {
             Some((outgoing, image_ids)) => {
-                let image_ids = image_ids
+                let image_ids: Vec<u64> = image_ids
                     .into_iter()
                     .filter(|id| self.tray.image(*id).is_some())
                     .collect();
+                self.tray.discard_images_except(&image_ids);
                 self.restore_content(&outgoing, image_ids, window, cx);
             }
             None => self.set_text("", window, cx),
@@ -1940,11 +1941,7 @@ impl Composer {
             reply: self.reply.clone(),
             edit: self.editing.clone(),
             link_preview: self.link.shown().filter(|_| attachments_apply).cloned(),
-            images: if attachments_apply {
-                self.tray.images_in(&image_ids)
-            } else {
-                Vec::new()
-            },
+            images: self.tray.images_in(&image_ids),
             files: if attachments_apply {
                 self.tray.outgoing_files()
             } else {
@@ -2072,9 +2069,11 @@ impl Composer {
     }
 
     fn files_allowed(&self) -> bool {
-        self.conversation_id
-            .as_deref()
-            .is_some_and(|conversation_id| !conversation_id.is_empty())
+        self.editing.is_none()
+            && self
+                .conversation_id
+                .as_deref()
+                .is_some_and(|conversation_id| !conversation_id.is_empty())
     }
 
     fn cancel_uploads(&mut self) {
@@ -2201,17 +2200,16 @@ impl Composer {
     }
 
     fn paste(&mut self, item: &ClipboardItem, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.editing.is_none() {
-            match paste_action(item) {
-                PasteAction::Text => {}
-                PasteAction::Files(paths) => {
-                    self.add_paths(paths, window, cx);
-                    return true;
-                }
-                PasteAction::Image(pasted) => {
-                    self.add_pasted_image(pasted, window, cx);
-                    return true;
-                }
+        match paste_action(item) {
+            PasteAction::Text => {}
+            PasteAction::Files(paths) if self.editing.is_none() => {
+                self.add_paths(paths, window, cx);
+                return true;
+            }
+            PasteAction::Files(_) => {}
+            PasteAction::Image(pasted) => {
+                self.add_pasted_image(pasted, window, cx);
+                return true;
             }
         }
         let Some(text) = item.text() else {
@@ -4102,6 +4100,48 @@ mod tests {
             );
             let composer = typist.composer.clone();
             assert!(!typist.cx.update(|cx| composer.read(cx).tray.has_chips()));
+        }
+
+        #[gpui_kit::test]
+        fn an_image_pasted_while_editing_goes_into_the_edit_and_not_the_draft(
+            cx: &mut TestAppContext,
+        ) {
+            let mut typist = typist(cx);
+            let composer = typist.composer.clone();
+            typist.act(|window, cx| {
+                composer.update(cx, |composer, cx| {
+                    let draft = crate::outgoing::Outgoing {
+                        banner: None,
+                        draft: teams_core::Draft::plain("old"),
+                        subject: None,
+                        mentions: Vec::new(),
+                        link_preview: None,
+                        reply: None,
+                        edit: Some(crate::outgoing::EditPreview {
+                            message_id: "m1".into(),
+                            excerpt: "old".into(),
+                            scheduled: None,
+                        }),
+                        images: Vec::new(),
+                        files: Vec::new(),
+                        importance: Default::default(),
+                    };
+                    composer.begin_edit(draft, window, cx);
+                });
+            });
+            typist.press("end");
+            paste_image(&mut typist, 2);
+            let outgoing = typist.outgoing();
+            assert!(outgoing.edit.is_some());
+            assert_eq!(outgoing.images.len(), 1);
+            assert_eq!(
+                outgoing.html(),
+                "old<img src=\"../hostedContents/1/$value\">"
+            );
+            typist.act(|window, cx| {
+                composer.update(cx, |composer, cx| composer.cancel_edit(window, cx));
+            });
+            assert_eq!(typist.cx.update(|cx| image_ids(composer.read(cx))), 0);
         }
 
         fn wide_png_bytes() -> Vec<u8> {

@@ -39,6 +39,7 @@ async fn main() {
             "<p>rusty-teams notes probe edited</p>",
             &[],
             None,
+            &[],
         )
         .await;
     println!("# engine edit: {}", outcome(&edit));

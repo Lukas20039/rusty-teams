@@ -1,11 +1,12 @@
 use chatsvc::{ConversationRef, read_horizon};
 use chrono::{DateTime, Duration, Utc};
 use graph::{
-    FileReference, MessageExtras, MessageTarget, OutgoingMention, UploadDestination, UploadedFile,
-    hosted_image_order,
+    FileReference, HostedImage, MessageExtras, MessageTarget, OutgoingMention, UploadDestination,
+    UploadedFile, hosted_image_order,
 };
 use store::MessageRecord;
 
+use crate::chat_send::{image_file_name, with_ams_images};
 use crate::engine::{Conversation, META_USER_ID, SyncEngine};
 use crate::error::{Error, Result};
 use crate::external_image::external_image_url;
@@ -744,11 +745,13 @@ impl<R: Remote> SyncEngine<R> {
             &markdown_to_html(markdown),
             mentions,
             None,
+            &[],
         )
         .await
     }
 
     /// A blank or missing `subject` keeps the post's current one.
+    /// `images` are new pasted images, placed at their `../hostedContents/{n}/$value` tags.
     pub async fn edit_message_html(
         &self,
         conversation_id: &str,
@@ -756,9 +759,19 @@ impl<R: Remote> SyncEngine<R> {
         html: &str,
         mentions: &[MentionInput],
         subject: Option<&str>,
+        images: &[HostedImage],
     ) -> Result<()> {
         let conversation = self.resolve(conversation_id).await?;
-        let (mut html, mentions) = outgoing(&conversation, html, mentions)?;
+        let (html, mentions) = outgoing(&conversation, html, mentions)?;
+        let mut uploaded = Vec::new();
+        for image in images {
+            uploaded.push(
+                self.remote
+                    .upload_ams_image(conversation_id, &image.bytes, &image_file_name(image))
+                    .await?,
+            );
+        }
+        let mut html = with_ams_images(&html, &uploaded);
         let target = self.message_target(conversation_id, message_id)?;
         let mut extras = MessageExtras::default();
         let mut kept_subject = None;

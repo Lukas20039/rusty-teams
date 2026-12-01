@@ -3499,6 +3499,7 @@ impl ConversationView {
                     &sent.html(),
                     &sent.mentions,
                     sent.subject.as_deref(),
+                    &sent.extras().images,
                 )
                 .await
         });
