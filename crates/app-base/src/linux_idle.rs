@@ -20,6 +20,7 @@ use wayland_protocols::ext::idle_notify::v1::client::ext_idle_notifier_v1::ExtId
 /// The compositor reports idle only after this much quiet, so it is added back on.
 const NOTIFY_AFTER: Duration = Duration::from_secs(5);
 const INPUT_IDLE_VERSION: u32 = 2;
+const RETRY_AFTER: Duration = Duration::from_secs(30);
 
 #[derive(Default)]
 struct WaylandIdle {
@@ -42,7 +43,19 @@ fn wayland_idle() -> Option<Duration> {
         let watched = state.clone();
         let _ = std::thread::Builder::new()
             .name("wayland-idle".into())
-            .spawn(move || watch_wayland(watched));
+            .spawn(move || {
+                loop {
+                    let error = watch_wayland(&watched);
+                    if let Ok(mut state) = watched.lock() {
+                        *state = WaylandIdle::default();
+                    }
+                    crate::diagnostics::record(format!(
+                        "presence: wayland idle stopped ({error}), retrying in {} s",
+                        RETRY_AFTER.as_secs()
+                    ));
+                    std::thread::sleep(RETRY_AFTER);
+                }
+            });
         state
     });
     let state = state.lock().ok()?;
@@ -59,13 +72,25 @@ struct Watcher {
     state: Arc<Mutex<WaylandIdle>>,
 }
 
-fn watch_wayland(state: Arc<Mutex<WaylandIdle>>) -> Option<()> {
-    let connection = Connection::connect_to_env().ok()?;
-    let (globals, mut queue) = registry_queue_init::<Watcher>(&connection).ok()?;
+/// Returns only when the connection fails, with the reason.
+fn watch_wayland(state: &Arc<Mutex<WaylandIdle>>) -> String {
+    match watch_until_error(state) {
+        Err(error) => error,
+    }
+}
+
+fn watch_until_error(state: &Arc<Mutex<WaylandIdle>>) -> Result<std::convert::Infallible, String> {
+    let connection = Connection::connect_to_env().map_err(|error| error.to_string())?;
+    let (globals, mut queue) =
+        registry_queue_init::<Watcher>(&connection).map_err(|error| error.to_string())?;
     let handle = queue.handle();
-    let seat: wl_seat::WlSeat = globals.bind(&handle, 1..=1, ()).ok()?;
-    let notifier: ExtIdleNotifierV1 = globals.bind(&handle, 1..=INPUT_IDLE_VERSION, ()).ok()?;
-    let timeout = u32::try_from(NOTIFY_AFTER.as_millis()).ok()?;
+    let seat: wl_seat::WlSeat = globals
+        .bind(&handle, 1..=1, ())
+        .map_err(|error| error.to_string())?;
+    let notifier: ExtIdleNotifierV1 = globals
+        .bind(&handle, 1..=INPUT_IDLE_VERSION, ())
+        .map_err(|error| error.to_string())?;
+    let timeout = NOTIFY_AFTER.as_millis() as u32;
     // Version 2 counts input only, like Windows' last-input time. Version 1 also
     // honours idle inhibitors such as a playing video.
     let _notification = if notifier.version() >= INPUT_IDLE_VERSION {
@@ -73,10 +98,16 @@ fn watch_wayland(state: Arc<Mutex<WaylandIdle>>) -> Option<()> {
     } else {
         notifier.get_idle_notification(timeout, &seat, &handle, ())
     };
-    state.lock().ok()?.available = true;
-    let mut watcher = Watcher { state };
+    if let Ok(mut state) = state.lock() {
+        state.available = true;
+    }
+    let mut watcher = Watcher {
+        state: state.clone(),
+    };
     loop {
-        queue.blocking_dispatch(&mut watcher).ok()?;
+        queue
+            .blocking_dispatch(&mut watcher)
+            .map_err(|error| error.to_string())?;
     }
 }
 
