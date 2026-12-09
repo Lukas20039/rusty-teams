@@ -317,6 +317,7 @@ dependencies = [
  "mcp",
  "objc2 0.6.5",
  "regex",
+ "reqwest 0.13.5",
  "serde",
  "serde_json",
  "session",
