@@ -476,7 +476,9 @@ impl OneDrivePage {
         let (demo, engine) = (state.mode.demo, state.engine.clone());
         let name = entry.name.clone();
         let receiver = if demo {
-            let path = downloads::write_demo_file(&name).map_err(|error| short_error(&error));
+            let directory = downloads::demo_directory();
+            let target = directory.join(downloads::free_name(&directory, &name));
+            let path = downloads::write_demo_file(&target).map_err(|error| short_error(&error));
             runtime::spawn(async move { path })
         } else {
             let Some(engine) = engine else {
@@ -485,8 +487,9 @@ impl OneDrivePage {
             let file = library_file(&entry, self.listed_at, Instant::now());
             let file_name = name.clone();
             runtime::spawn(async move {
-                let mut part = PartFile::create(&downloads::downloads_directory(), &file_name)
-                    .map_err(|error| short_error(&error))?;
+                let directory = downloads::downloads_directory();
+                let target = directory.join(downloads::free_name(&directory, &file_name));
+                let mut part = PartFile::create_at(&target).map_err(|error| short_error(&error))?;
                 engine
                     .download_library_file(&file, |bytes| part.write(bytes), |_| {})
                     .await
