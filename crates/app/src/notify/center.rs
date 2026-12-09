@@ -131,6 +131,8 @@ pub struct NotificationCenter {
     last_tray_presence: Option<TrayPresence>,
     app_icon: AppIcon,
     shown_badge: Option<Badge>,
+    #[cfg(target_os = "linux")]
+    shown_launcher_count: Option<usize>,
     shown_mention_dot: bool,
     animations: bool,
     _subscription: Subscription,
@@ -230,6 +232,8 @@ impl NotificationCenter {
             last_tray_presence,
             app_icon,
             shown_badge: None,
+            #[cfg(target_os = "linux")]
+            shown_launcher_count: None,
             shown_mention_dot: false,
             animations: platform::animations_enabled(),
             app,
@@ -1741,6 +1745,11 @@ impl NotificationCenter {
                 .collect();
             let withdraw = self.desktop_history.read_since(&still_unread, &showing);
             self.desktop_withdraw.extend(withdraw);
+        }
+        #[cfg(target_os = "linux")]
+        if self.shown_launcher_count != Some(count) {
+            platform::set_launcher_count(count);
+            self.shown_launcher_count = Some(count);
         }
         let badge = badge_for(count);
         let mention_dot = !self.unread_mentions.is_empty();
