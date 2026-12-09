@@ -294,6 +294,7 @@ rail:
   shortcut_calendar: Open Calendar
   shortcut_calls: Show Calls
   shortcut_agents: Open Agents
+  onedrive: "OneDrive"
 app_menu:
   about: "About %{app}"
   settings: Settings…
@@ -826,3 +827,29 @@ text_viewer:
   open_in_browser: Open in browser
   cant_preview: This file can't be previewed.
   failed: "Could not load the file: %{detail}"
+onedrive:
+  recent: "Recent"
+  my_files: "My files"
+  shared: "Shared"
+  libraries: "Libraries"
+  open_web: "Open in OneDrive"
+  empty: "Nothing here yet."
+  not_connected: "not connected"
+  link_copied: "Link copied"
+  folder_name: "Folder name"
+  folder_failed: "Folder not created"
+  upload_failed: "not uploaded"
+  downloading: "Downloading"
+  uploading: "Uploading"
+  back: "Back"
+  edit_locally: "Edit locally"
+  edit_unavailable: "Only files in a library can be edited locally"
+  editing: "Editing locally, saves go back to OneDrive"
+  saved_online: "Saved to OneDrive"
+  changed_online: "Not saved, the file changed online meanwhile"
+  your_copy: "Your version stays at"
+  download: "Download"
+  preview_loading: "Loading preview …"
+  preview_failed: "No preview"
+  preview_demo: "previews need a signed-in account"
+  preview_more_pages: "The preview shows the first 40 pages, open the document for all of them"
