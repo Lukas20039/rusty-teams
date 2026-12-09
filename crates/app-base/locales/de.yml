@@ -294,6 +294,7 @@ rail:
   shortcut_calendar: Kalender öffnen
   shortcut_calls: Anrufe anzeigen
   shortcut_agents: Agents öffnen
+  onedrive: "OneDrive"
 app_menu:
   about: "Über %{app}"
   settings: Einstellungen…
@@ -826,3 +827,29 @@ text_viewer:
   open_in_browser: Im Browser öffnen
   cant_preview: Für diese Datei gibt es keine Vorschau.
   failed: "Die Datei konnte nicht geladen werden: %{detail}"
+onedrive:
+  recent: "Zuletzt verwendet"
+  my_files: "Meine Dateien"
+  shared: "Geteilt"
+  libraries: "Bibliotheken"
+  open_web: "In OneDrive öffnen"
+  empty: "Hier ist noch nichts."
+  not_connected: "nicht verbunden"
+  link_copied: "Link kopiert"
+  folder_name: "Ordnername"
+  folder_failed: "Ordner nicht angelegt"
+  upload_failed: "nicht hochgeladen"
+  downloading: "Lädt herunter"
+  uploading: "Lädt hoch"
+  back: "Zurück"
+  edit_locally: "Lokal bearbeiten"
+  edit_unavailable: "Lokal bearbeiten geht nur mit Dateien aus einer Bibliothek"
+  editing: "Wird lokal bearbeitet, Speichern lädt zurück nach OneDrive"
+  saved_online: "In OneDrive gespeichert"
+  changed_online: "Nicht gespeichert, die Datei wurde inzwischen online geändert"
+  your_copy: "Deine Version liegt unter"
+  download: "Herunterladen"
+  preview_loading: "Vorschau wird geladen …"
+  preview_failed: "Keine Vorschau"
+  preview_demo: "die Vorschau braucht ein angemeldetes Konto"
+  preview_more_pages: "Die Vorschau zeigt die ersten 40 Seiten, für alle das Dokument öffnen"
