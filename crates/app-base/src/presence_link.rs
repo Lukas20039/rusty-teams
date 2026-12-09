@@ -173,7 +173,10 @@ impl<T: CardTransport> Link<T> {
                 self.retry.succeeded();
             }
             LinkSignal::Connected => {
+                // The presence service may have dropped the endpoint while the link was down,
+                // and `Instant` does not count a suspend, so the outage can look short.
                 if self.down_since.take().is_some() {
+                    self.registered = false;
                     self.last_report = None;
                     self.retry.succeeded();
                 }
@@ -388,6 +391,24 @@ mod tests {
         tokio::time::timeout(Duration::from_millis(500), resend.notified())
             .await
             .expect("resend");
+    }
+
+    #[tokio::test]
+    async fn a_reconnect_registers_the_endpoint_again_and_resends_the_activity() {
+        let (mut link, sent, resend) = link(vec![]);
+        link.apply(LinkSignal::Endpoint("a".into())).await;
+        tokio::time::timeout(Duration::from_millis(500), resend.notified())
+            .await
+            .expect("resend");
+        link.apply(LinkSignal::Disconnected).await;
+        link.apply(LinkSignal::Connected).await;
+        assert_eq!(
+            calls(&sent),
+            ["PUT /endpoints/ Transport", "PUT /endpoints/ Transport"]
+        );
+        tokio::time::timeout(Duration::from_millis(500), resend.notified())
+            .await
+            .expect("resend after the reconnect");
     }
 
     #[tokio::test]
