@@ -137,6 +137,7 @@ pub struct NotificationCenter {
     _activity_observation: Subscription,
     _appearance_observation: Subscription,
     _locale_observation: Subscription,
+    _mail_unread_observation: Subscription,
     _agent_subscription: Option<Subscription>,
     started_at: DateTime<Utc>,
     known_proposals: HashSet<String>,
@@ -174,6 +175,10 @@ impl NotificationCenter {
             this.on_app_event(event, cx);
         });
         let activity_observation = cx.observe(&activity, |this, _, cx| this.refresh_badge(cx));
+        let mail_unread_observation =
+            cx.observe_global::<crate::views::mail_page::MailUnread>(|this, cx| {
+                this.refresh_badge(cx)
+            });
         let agent_subscription = crate::agents::runs_handle(cx).map(|runs| {
             cx.subscribe(&runs, |this, runs, event: &AgentRunsEvent, cx| {
                 if let AgentRunsEvent::Finished(run_id) = event
@@ -238,6 +243,7 @@ impl NotificationCenter {
             _activity_observation: activity_observation,
             _appearance_observation: appearance_observation,
             _locale_observation: locale_observation,
+            _mail_unread_observation: mail_unread_observation,
             _agent_subscription: agent_subscription,
         };
         cx.spawn(async move |this, cx| {
@@ -1752,7 +1758,8 @@ impl NotificationCenter {
             &state.sidebar,
             self.activity.read(cx).feed(),
             state.directory.section_settings.adaptive_rail(),
-        ) + crate::agent_api::unseen_proposal_count(cx);
+        ) + crate::agent_api::unseen_proposal_count(cx)
+            + crate::views::mail_page::mail_unread(cx);
         let still_unread = unread_conversation_ids(&state.sidebar);
         self.unread_mentions
             .retain(|conversation_id| still_unread.contains(conversation_id.as_str()));
