@@ -195,12 +195,28 @@ pub fn drive_item(drive_id: &str, item_id: &str) -> String {
     )
 }
 
+pub fn drive_item_etag(drive_id: &str, item_id: &str) -> String {
+    format!("{}?$select=eTag", drive_item(drive_id, item_id))
+}
+
+pub fn item_upload_session(drive_id: &str, item_id: &str) -> String {
+    format!("{}/createUploadSession", drive_item(drive_id, item_id))
+}
+
+pub fn drive_item_pdf(drive_id: &str, item_id: &str) -> String {
+    format!("{}/content?format=pdf", drive_item(drive_id, item_id))
+}
+
 pub fn recent_drive_items(top: usize) -> String {
     format!("{GRAPH}/v1.0/me/drive/recent?$top={top}")
 }
 
 pub fn my_drive() -> String {
     format!("{GRAPH}/v1.0/me/drive?$select=id")
+}
+
+pub fn group_drive(group_id: &str) -> String {
+    format!("{GRAPH}/v1.0/groups/{}/drive?$select=id", segment(group_id))
 }
 
 pub fn site_drive(site_id: &str) -> String {
