@@ -128,6 +128,45 @@ async fn discarding_an_upload_deletes_the_drive_item() {
     assert_eq!(fake.calls(), ["delete_file item-1"]);
 }
 #[tokio::test]
+async fn an_edit_uploads_new_pasted_images_to_ams() {
+    let fake = Arc::new(Fake::default());
+    let engine = chat_engine(&fake, small_pages()).await;
+    engine
+        .store()
+        .upsert_messages(&[store::MessageRecord {
+            conversation_id: CHAT.into(),
+            message_id: "m-img".into(),
+            created_at: base(),
+            body_html: "<p>old</p>".into(),
+            reactions_json: "[]".into(),
+            mentions_json: "[]".into(),
+            ..Default::default()
+        }])
+        .unwrap();
+    let pasted = HostedImage {
+        content_type: "image/png".to_owned(),
+        bytes: Arc::new(vec![1, 2, 3]),
+    };
+
+    let _ = engine
+        .edit_post_html(
+            CHAT,
+            "m-img",
+            "<p>new <img src=\"../hostedContents/1/$value\"></p>",
+            &[],
+            None,
+            &[pasted],
+        )
+        .await;
+
+    let calls = fake.calls();
+    assert!(calls.contains(&format!("ams upload {CHAT} image.png 3")));
+    let edit = calls.iter().find(|call| call.starts_with("edit")).unwrap();
+    assert!(edit.contains("itemid=\"0-ams\""));
+    assert!(!edit.contains("hostedContents/1"));
+}
+
+#[tokio::test]
 async fn an_edit_keeps_the_images_and_files_of_the_original() {
     let fake = Arc::new(Fake::default());
     let engine = chat_engine(&fake, small_pages()).await;
