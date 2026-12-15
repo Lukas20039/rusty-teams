@@ -321,6 +321,7 @@ dependencies = [
  "mermaid-rs-renderer",
  "objc2 0.6.5",
  "regex",
+ "reqwest 0.13.5",
  "resvg 0.46.0",
  "serde",
  "serde_json",
