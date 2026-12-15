@@ -1746,8 +1746,10 @@ impl NotificationCenter {
             let withdraw = self.desktop_history.read_since(&still_unread, &showing);
             self.desktop_withdraw.extend(withdraw);
         }
+        // The taskbar entry belongs to the installed app: a demo run, the layout guard
+        // included, must not overwrite its count.
         #[cfg(target_os = "linux")]
-        if self.shown_launcher_count != Some(count) {
+        if !self.demo_mode && self.shown_launcher_count != Some(count) {
             platform::set_launcher_count(count);
             self.shown_launcher_count = Some(count);
         }
