@@ -73,6 +73,12 @@ pub struct LibraryView<'a> {
     pub new_folder: Option<&'a Entity<InputState>>,
     pub status: Option<&'a str>,
     pub download_states: Vec<Option<DownloadState>>,
+    /// Replaces the library/messages switch at the start of the header.
+    pub lead: Option<AnyElement>,
+    pub web_label: &'a str,
+    pub empty: &'a str,
+    /// Rows are whole libraries, which have no size to show.
+    pub hide_sizes: bool,
 }
 
 pub struct MessagesView<'a> {
@@ -144,7 +150,7 @@ fn switch(scope: SharedScope, run: &SharedRun) -> Div {
 
 fn tool_button(
     id: &'static str,
-    label: &'static str,
+    label: impl Into<SharedString>,
     glyph: IconName,
     command: SharedCommand,
     run: &SharedRun,
@@ -154,13 +160,14 @@ fn tool_button(
         .ghost()
         .compact()
         .icon(glyph)
-        .label(label)
+        .label(label.into())
         .on_click(move |_, window, cx| run(command, window, cx))
 }
 
 fn header(
     scope: SharedScope,
     has_library: bool,
+    lead: Option<AnyElement>,
     trailing: Option<AnyElement>,
     run: &SharedRun,
 ) -> Div {
@@ -171,7 +178,10 @@ fn header(
         .py(px(8.))
         .gap(px(12.))
         .items_center()
-        .when(has_library, |row| row.child(switch(scope, run)))
+        .map(|row| match lead {
+            Some(lead) => row.child(lead),
+            None => row.when(has_library, |row| row.child(switch(scope, run))),
+        })
         .children(trailing)
 }
 
@@ -224,7 +234,7 @@ fn column(width: Option<f32>) -> Div {
     }
 }
 
-fn column_header() -> Div {
+fn column_header(hide_sizes: bool) -> Div {
     h_flex()
         .w_full()
         .flex_none()
@@ -238,7 +248,7 @@ fn column_header() -> Div {
         .child(column(None).pl(px(BADGE_SIZE + 8.)).child("Name"))
         .child(column(Some(MODIFIED_WIDTH)).child("Modified"))
         .child(column(Some(MODIFIED_BY_WIDTH)).child("Modified by"))
-        .child(column(Some(SIZE_WIDTH)).child("Size"))
+        .child(column(Some(SIZE_WIDTH)).when(!hide_sizes, |column| column.child("Size")))
 }
 
 pub(crate) fn entry_badge(entry: &DriveEntry) -> Div {
@@ -265,6 +275,7 @@ fn entry_row(
     index: usize,
     entry: &DriveEntry,
     download: Option<String>,
+    hide_size: bool,
     run: &SharedRun,
 ) -> impl IntoElement {
     let folder = entry.is_folder();
@@ -305,7 +316,7 @@ fn entry_row(
         .child(name)
         .child(column(Some(MODIFIED_WIDTH)).child(modified_text(entry)))
         .child(column(Some(MODIFIED_BY_WIDTH)).child(entry.modified_by.clone().unwrap_or_default()))
-        .child(column(Some(SIZE_WIDTH)).child(size_label(entry)))
+        .child(column(Some(SIZE_WIDTH)).when(!hide_size, |column| column.child(size_label(entry))))
         .context_menu(move |popup, _, _| {
             let item = |label: &'static str, glyph: IconName, command: SharedCommand| {
                 let run = menu_run.clone();
@@ -385,8 +396,8 @@ fn centered() -> Div {
         .text_color(theme::text_muted())
 }
 
-fn centered_note(text: &'static str) -> Div {
-    centered().child(text)
+fn centered_note(text: &str) -> Div {
+    centered().child(text.to_owned())
 }
 
 fn new_folder_row(input: &Entity<InputState>) -> Div {
@@ -443,7 +454,7 @@ pub fn render_library(view: LibraryView, run: &SharedRun) -> AnyElement {
             ))
             .child(tool_button(
                 "library-open-sharepoint",
-                "Open in SharePoint \u{2197}",
+                view.web_label.to_owned(),
                 IconName::ExternalLink,
                 SharedCommand::OpenSharePoint,
                 run,
@@ -472,7 +483,7 @@ pub fn render_library(view: LibraryView, run: &SharedRun) -> AnyElement {
                 .into_any_element()
         }
         Listing::Ready(entries) if entries.is_empty() => {
-            centered_note(EMPTY_LIBRARY).into_any_element()
+            centered_note(view.empty).into_any_element()
         }
         Listing::Ready(entries) => v_flex()
             .id("library-rows")
@@ -485,13 +496,13 @@ pub fn render_library(view: LibraryView, run: &SharedRun) -> AnyElement {
                     .download_states
                     .get(index)
                     .and_then(|state| download_label(state.as_ref()));
-                entry_row(index, entry, download, run)
+                entry_row(index, entry, download, view.hide_sizes, run)
             }))
             .into_any_element(),
     };
     v_flex()
         .size_full()
-        .child(header(SharedScope::Library, true, toolbar, run))
+        .child(header(SharedScope::Library, true, view.lead, toolbar, run))
         .children(view.new_folder.map(new_folder_row))
         .children(view.status.map(|status| {
             div()
@@ -501,7 +512,7 @@ pub fn render_library(view: LibraryView, run: &SharedRun) -> AnyElement {
                 .text_color(theme::accent_text())
                 .child(status.to_owned())
         }))
-        .child(column_header())
+        .child(column_header(view.hide_sizes))
         .child(body)
         .into_any_element()
 }
@@ -682,6 +693,7 @@ pub fn render_messages(view: MessagesView, run: &SharedRun) -> AnyElement {
         .child(header(
             SharedScope::Messages,
             view.has_library,
+            None,
             Some(chips(view.filter, run)),
             run,
         ))

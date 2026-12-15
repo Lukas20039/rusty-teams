@@ -22,4 +22,6 @@ pub enum Error {
     SharingDenied(String),
     #[error("download failed: {0}")]
     Download(String),
+    #[error("the file changed online since it was opened")]
+    ChangedOnline,
 }
