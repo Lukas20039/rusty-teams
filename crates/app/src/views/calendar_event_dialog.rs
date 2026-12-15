@@ -903,8 +903,7 @@ impl EventPeek {
             .gap(px(8.))
             .items_center()
             .children(self.rsvp_menu(cx))
-            // Read-only calendars have nothing to delete.
-            .children((!self.event.source.is_read_only()).then(|| self.more_button(cx)))
+            .children(self.more_button(cx))
             .child(div().flex_1())
             .children(self.google_action_buttons())
             .children(self.join_chat_buttons(cx))
@@ -1156,7 +1155,10 @@ impl EventPeek {
     }
 
     /// The overflow menu with Forward (occurrence and series, as Teams) and Delete.
-    fn more_button(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn more_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.event.source.is_read_only() {
+            return None;
+        }
         let peek = cx.entity();
         let delete_state = self.state.clone();
         let delete_key = self.event.object_id.clone();
@@ -1172,7 +1174,7 @@ impl EventPeek {
         };
         let forward_state = self.state.clone();
         let forward_event = self.event.clone();
-        Button::new("calendar-peek-more")
+        let button = Button::new("calendar-peek-more")
             .ghost()
             .icon(IconName::Ellipsis)
             .dropdown_menu(move |menu, _, _| {
@@ -1209,7 +1211,8 @@ impl EventPeek {
                         }),
                 )
             })
-            .into_any_element()
+            .into_any_element();
+        Some(button)
     }
 }
 

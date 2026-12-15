@@ -139,6 +139,7 @@ settings:
     section_google: GOOGLE
     section_caldav: CALDAV
     section_ics: ICS-ABOS
+    section_people: KALENDER VON PERSONEN
     section_home: HAUPTKALENDER
     section_write: AUCH SCHREIBEN NACH
     google_title: Google Kalender
@@ -181,6 +182,11 @@ settings:
     ics_hint: Nur lesen. Für Feiertage oder geteilte Kalenderlinks (auch Proton-Share-Links).
     ics_connected: ICS-Abo hinzugefügt
     ics_connect_failed: ICS-Abo fehlgeschlagen
+    people_title: Aus dem Verzeichnis hinzufügen
+    people_hint: Nur lesen. Zeigt Titel, wo die Person sie freigibt, sonst nur frei/gebucht.
+    people_add: Hinzufügen
+    people_remove: Entfernen
+    people_no_mail: Diese Person hat keine E-Mail-Adresse für einen Kalender.
     connect_button: Google verbinden
     connect_hint: "Öffnet einen Browser zur Anmeldung. Meldet Google, die App sei nicht verifiziert, wählen Sie Advanced und dann Weiter."
     finish_in_browser: Schliessen Sie die Anmeldung im Browser ab.
@@ -1090,6 +1096,12 @@ calendar:
     my_calendars: Meine Kalender
     outlook_groups: Gruppen
     outlook_no_access: Kein Zugriff
+    people_calendars: Kalender von Personen
+    person_busy: Gebucht
+    person_tentative: Mit Vorbehalt
+    person_away: Abwesend
+    person_missing: kein Kalender geliefert
+    person_elsewhere: An anderem Ort tätig
     show_all: Alle anzeigen
     show_fewer: Weniger anzeigen
     series: Serie

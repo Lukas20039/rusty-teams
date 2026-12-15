@@ -390,6 +390,9 @@ impl AppState {
                     chatsvc::CalendarSource::OutlookOther => Err(app_base::ui_locale::tr(
                         "calls.meeting.err_other_outlook_delete",
                     )),
+                    chatsvc::CalendarSource::Person => {
+                        Err("Other people's calendars are read-only".into())
+                    }
                 }
             }
         });
@@ -687,6 +690,9 @@ impl AppState {
                     chatsvc::CalendarSource::OutlookOther => Err(app_base::ui_locale::tr(
                         "calls.meeting.err_other_outlook_rsvp",
                     )),
+                    chatsvc::CalendarSource::Person => {
+                        Err("Other people's calendars are read-only".into())
+                    }
                 }
             }
         });

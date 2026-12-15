@@ -33,7 +33,7 @@ mod time;
 pub use calendar_accounts::{
     CALENDAR_ACCOUNTS_KEY, CalDavAccount, CalDavCalendarInfo, CalendarAccounts, CalendarProvider,
     CalendarRef, GoogleAccount, GoogleCalendarInfo, GoogleTokenSet, IcsSubscription,
-    OutlookCalendarInfo, delete_google_refresh_token, finish_google_token_cleanup,
+    OutlookCalendarInfo, PersonCalendar, delete_google_refresh_token, finish_google_token_cleanup,
     load_calendar_accounts, merge_caldav_metadata, merge_google_tokens, merge_outlook_calendars,
     save_calendar_accounts, set_outlook_calendar_access,
 };

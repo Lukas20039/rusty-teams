@@ -338,7 +338,10 @@ fn reminder_source_events<'a>(
         .collect();
     for event in &calendar_week.events {
         // Group and shared calendars hold other people's meetings: no toast for those.
-        if event.source == chatsvc::CalendarSource::OutlookOther {
+        if matches!(
+            event.source,
+            chatsvc::CalendarSource::OutlookOther | chatsvc::CalendarSource::Person
+        ) {
             continue;
         }
         if known.insert(event.object_id.as_str()) {

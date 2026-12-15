@@ -62,6 +62,8 @@ pub enum CalendarSource {
     /// Read-only: another calendar of the mailbox (holidays, shared) or a Microsoft 365 group
     /// calendar, read through Graph.
     OutlookOther,
+    /// Read-only calendar of someone in the organization, through their free/busy schedule.
+    Person,
 }
 
 impl CalendarSource {
@@ -72,12 +74,16 @@ impl CalendarSource {
             CalendarSource::CalDav => "CalDAV",
             CalendarSource::Ics => "ICS",
             CalendarSource::OutlookOther => "Outlook calendars",
+            CalendarSource::Person => "Person",
         }
     }
 
     /// Events the app can show but not answer, change or delete.
     pub fn is_read_only(self) -> bool {
-        matches!(self, CalendarSource::Ics | CalendarSource::OutlookOther)
+        matches!(
+            self,
+            CalendarSource::Ics | CalendarSource::OutlookOther | CalendarSource::Person
+        )
     }
 
     pub fn is_outlook(self) -> bool {

@@ -54,6 +54,7 @@ pub mod outlook_calendar_sync;
 pub mod own_status;
 pub mod pending_rows;
 pub mod people;
+pub mod people_calendar_sync;
 mod personal_sync;
 pub mod post_follow;
 pub mod presence_follow;

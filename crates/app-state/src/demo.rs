@@ -1070,6 +1070,7 @@ pub fn seed_personal(store: &Store) {
 
 pub fn seed(store: &Store) {
     seed_chats(store);
+    seed_people_calendars(store);
     let teams: Vec<TeamRecord> = DEMO_TEAMS
         .iter()
         .map(|(id, name, _)| TeamRecord {
@@ -1218,6 +1219,18 @@ pub const CUSTOM_REACTIONS: [&str; 3] = [
     "team-party;demo-party",
     "team-wave;demo-wave",
 ];
+/// Two colleagues under People's calendars: one shares titles, one only free/busy.
+fn seed_people_calendars(store: &Store) {
+    let mut accounts = store::load_calendar_accounts(store);
+    for (color, mail, name) in [
+        (3, "mara.lindqvist@example.com", "Mara Lindqvist"),
+        (5, "lea.schneider@example.com", "Lea Schneider"),
+    ] {
+        accounts.add_person_calendar(mail, name);
+        accounts.set_person_color(mail, color);
+    }
+    let _ = store::save_calendar_accounts(store, &accounts);
+}
 
 pub fn seed_directory(state: &mut AppState) {
     state.own_status = crate::own_status::demo_status();
