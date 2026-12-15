@@ -778,6 +778,7 @@ impl ConversationView {
         self.saving_edits.insert(message_id.clone());
         self.rebuild(false, cx);
         let mentions = outgoing.mentions.clone();
+        let sent = outgoing.clone();
         let edited_conversation = conversation_id.clone();
         let receiver = runtime::spawn(async move {
             if let Some(engine) = engine {
@@ -788,6 +789,7 @@ impl ConversationView {
                         &text_html,
                         &mentions,
                         subject.as_deref(),
+                        &sent.extras().images,
                     )
                     .await
                     .map_err(|error| short_error(&error))

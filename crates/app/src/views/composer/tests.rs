@@ -488,6 +488,47 @@ mod keys {
         assert_eq!(typist.value(), "short");
     }
 
+    #[gpui_kit::test]
+    fn an_image_pasted_while_editing_goes_into_the_edit_and_not_the_draft(cx: &mut TestAppContext) {
+        let mut typist = typist(cx);
+        let composer = typist.composer.clone();
+        typist.act(|window, cx| {
+            composer.update(cx, |composer, cx| {
+                let draft = crate::outgoing::Outgoing {
+                    banner: None,
+                    draft: teams_core::Draft::plain("old"),
+                    subject: None,
+                    mentions: Vec::new(),
+                    link_preview: None,
+                    reply: None,
+                    edit: Some(crate::outgoing::EditPreview {
+                        message_id: "m1".into(),
+                        excerpt: "old".into(),
+                        scheduled: None,
+                        post: false,
+                    }),
+                    images: Vec::new(),
+                    files: Vec::new(),
+                    importance: Default::default(),
+                };
+                composer.begin_edit(draft, window, cx);
+            });
+        });
+        typist.press("end");
+        paste_image(&mut typist, 2);
+        let outgoing = typist.outgoing();
+        assert!(outgoing.edit.is_some());
+        assert_eq!(outgoing.images.len(), 1);
+        assert_eq!(
+            outgoing.html(),
+            "old<img src=\"../hostedContents/1/$value\">"
+        );
+        typist.act(|window, cx| {
+            composer.update(cx, |composer, cx| composer.cancel_edit(window, cx));
+        });
+        assert_eq!(typist.cx.update(|cx| image_ids(composer.read(cx))), 0);
+    }
+
     fn wide_png_bytes() -> Vec<u8> {
         let mut bytes = Vec::new();
         image::RgbaImage::new(600, 300)
@@ -2913,7 +2954,7 @@ two https://c.d"
     }
 
     #[gpui_kit::test]
-    fn an_image_only_paste_while_editing_pastes_its_text(cx: &mut TestAppContext) {
+    fn an_image_only_paste_while_editing_pastes_the_image(cx: &mut TestAppContext) {
         use super::super::{EditPreview, Outgoing};
 
         let mut typist = typist(cx);
@@ -2953,9 +2994,8 @@ two https://c.d"
         crate::views::composer::upload::TEST_CLIPBOARD_HTML.with(|html| html.borrow_mut().take());
         assert_eq!(
             typist.value(),
-            "logo",
-            "pasting an image-only HTML snippet while editing (where images cannot be added) wiped the selection to {:?} instead of keeping or falling back to plain text",
-            typist.value()
+            teams_core::OBJECT_MARK.to_string(),
+            "an image-only HTML snippet pasted while editing should replace the selection with the image"
         );
     }
 

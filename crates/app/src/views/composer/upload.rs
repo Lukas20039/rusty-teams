@@ -268,17 +268,16 @@ impl Composer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.editing.is_none() {
-            match paste_action(item) {
-                PasteAction::Text => {}
-                PasteAction::Files(paths) => {
-                    self.add_paths(paths, window, cx);
-                    return true;
-                }
-                PasteAction::Image(pasted) => {
-                    self.add_pasted_image(pasted, window, cx);
-                    return true;
-                }
+        match paste_action(item) {
+            PasteAction::Text => {}
+            PasteAction::Files(paths) if self.editing.is_none() => {
+                self.add_paths(paths, window, cx);
+                return true;
+            }
+            PasteAction::Files(_) => {}
+            PasteAction::Image(pasted) => {
+                self.add_pasted_image(pasted, window, cx);
+                return true;
             }
         }
         let Some(text) = item.text() else {
@@ -318,13 +317,11 @@ impl Composer {
                 .spawn(async { clipboard_html() })
                 .await;
             this.update_in(cx, |this, window, cx| {
-                // An edit takes no images: a paste of images alone falls back to its plain text.
                 let markdown_mode = this.app.read(cx).markdown_mode;
                 let pasted = html
                     .as_deref()
                     .filter(|_| !markdown_mode)
-                    .and_then(Draft::from_pasted_html)
-                    .filter(|pasted| this.editing.is_none() || pasted.has_text());
+                    .and_then(Draft::from_pasted_html);
                 if let Some(pasted) = pasted {
                     let (cursor, images) = this.draft.insert_pasted(this.selection(cx), &pasted);
                     this.commit(Some(cursor), window, cx);
@@ -352,7 +349,7 @@ impl Composer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.editing.is_some() || images.is_empty() {
+        if images.is_empty() {
             return;
         }
         self.make_room(images.len(), cx);
@@ -421,9 +418,13 @@ impl Composer {
             Ok(loaded) => {
                 let destination = self.destination(cx);
                 let job = self.tray.finish_reading(id, loaded, destination);
+                let for_draft_beneath = self
+                    .draft_before_edit
+                    .as_ref()
+                    .is_some_and(|(_, _, loading)| loading.contains_key(&id));
                 if self.tray.image(id).is_none() {
                     self.pending_anchors.remove(&id);
-                } else if self.editing.is_none() {
+                } else if !for_draft_beneath {
                     self.insert_image_token(id, window, cx);
                 }
                 if let Some(job) = job {
