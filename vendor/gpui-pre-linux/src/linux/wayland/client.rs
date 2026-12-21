@@ -38,7 +38,7 @@ use wayland_client::{
     Connection, Dispatch, Proxy, QueueHandle, delegate_noop,
     protocol::{
         wl_buffer, wl_compositor, wl_keyboard, wl_pointer, wl_registry, wl_seat, wl_shm,
-        wl_shm_pool, wl_surface,
+        wl_shm_pool, wl_surface, wl_touch,
     },
 };
 use wayland_protocols::wp::pointer_gestures::zv1::client::{
@@ -372,6 +372,8 @@ pub(crate) struct WaylandClientState {
     pub compositor_gpu: Option<CompositorGpuHint>,
     wl_seat: wl_seat::WlSeat, // TODO: Multi seat support
     wl_pointer: Option<wl_pointer::WlPointer>,
+    wl_touch: Option<wl_touch::WlTouch>,
+    touch: Option<TouchPoint>,
     pinch_gesture: Option<zwp_pointer_gesture_pinch_v1::ZwpPointerGesturePinchV1>,
     pinch_scale: f32,
     wl_keyboard: Option<wl_keyboard::WlKeyboard>,
@@ -539,6 +541,35 @@ fn file_uri_list(paths: &FileDragPaths) -> String {
             list.push_str("\r\n");
             list
         })
+}
+
+/// Finger travel up to which a touch still counts as a tap.
+const TOUCH_SLOP: Pixels = px(10.0);
+
+/// The first finger on a touchscreen, played back as pointer input: a left click when it
+/// lifts near where it went down, scrolling once it has moved further.
+struct TouchPoint<Window = WaylandWindowStatePtr> {
+    id: i32,
+    window: Window,
+    start: Point<Pixels>,
+    position: Point<Pixels>,
+    scrolling: bool,
+}
+
+impl<Window> TouchPoint<Window> {
+    /// The scroll delta for a move to `position`, none while the touch is still a tap.
+    fn move_to(&mut self, position: Point<Pixels>) -> Option<Point<Pixels>> {
+        if !self.scrolling {
+            let travel = position - self.start;
+            if travel.x.abs() <= TOUCH_SLOP && travel.y.abs() <= TOUCH_SLOP {
+                return None;
+            }
+            self.scrolling = true;
+        }
+        let delta = position - self.position;
+        self.position = position;
+        Some(delta)
+    }
 }
 
 pub struct ClickState {
@@ -880,6 +911,9 @@ impl Drop for WaylandConnection {
         if let Some(wl_pointer) = &state.wl_pointer {
             wl_pointer.release();
         }
+        if let Some(wl_touch) = &state.wl_touch {
+            wl_touch.release();
+        }
         if let Some(cursor_shape_device) = &state.cursor_shape_device {
             cursor_shape_device.destroy();
         }
@@ -1045,6 +1079,8 @@ impl WaylandConnection {
             compositor_gpu,
             wl_seat: seat,
             wl_pointer: None,
+            wl_touch: None,
+            touch: None,
             wl_keyboard: None,
             pinch_gesture: None,
             pinch_scale: 1.0,
@@ -1587,6 +1623,10 @@ impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for WaylandClientStat
                     if let Some(wl_keyboard) = state.wl_keyboard.take() {
                         wl_keyboard.release();
                     }
+                    if let Some(wl_touch) = state.wl_touch.take() {
+                        wl_touch.release();
+                    }
+                    state.touch = None;
                     state.wl_seat.release();
                     state.wl_seat = registry.bind::<wl_seat::WlSeat, _, _>(name, version, qh, ());
                 }
@@ -1970,6 +2010,111 @@ impl Dispatch<wl_seat::WlSeat, ()> for WaylandClientStatePtr {
 
                 state.wl_pointer = Some(pointer);
             }
+            if capabilities.contains(wl_seat::Capability::Touch) {
+                let touch = seat.get_touch(qh, ());
+                if let Some(wl_touch) = state.wl_touch.replace(touch) {
+                    wl_touch.release();
+                }
+                state.touch = None;
+            }
+        }
+    }
+}
+
+impl Dispatch<wl_touch::WlTouch, ()> for WaylandClientStatePtr {
+    fn event(
+        this: &mut Self,
+        _: &wl_touch::WlTouch,
+        event: wl_touch::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        let client = this.get_client();
+        let mut state = client.borrow_mut();
+        let modifiers = state.modifiers;
+
+        match event {
+            wl_touch::Event::Down {
+                serial,
+                surface,
+                id,
+                x,
+                y,
+                ..
+            } => {
+                if state.touch.is_some() {
+                    return;
+                }
+                let Some(window) = get_window(&mut state, &surface.id()) else {
+                    return;
+                };
+                state.serial_tracker.update(SerialKind::MousePress, serial);
+                let position = point(px(x as f32), px(y as f32));
+                state.touch = Some(TouchPoint {
+                    id,
+                    window,
+                    start: position,
+                    position,
+                    scrolling: false,
+                });
+            }
+            wl_touch::Event::Motion { id, x, y, .. } => {
+                let Some(touch) = state.touch.as_mut().filter(|touch| touch.id == id) else {
+                    return;
+                };
+                let position = point(px(x as f32), px(y as f32));
+                let Some(delta) = touch.move_to(position) else {
+                    return;
+                };
+                let window = touch.window.clone();
+                drop(state);
+                window.handle_input(PlatformInput::ScrollWheel(ScrollWheelEvent {
+                    position,
+                    delta: ScrollDelta::Pixels(delta),
+                    modifiers,
+                    touch_phase: TouchPhase::Moved,
+                }));
+            }
+            wl_touch::Event::Up { id, .. } => {
+                if !state.touch.as_ref().is_some_and(|touch| touch.id == id) {
+                    return;
+                }
+                let Some(touch) = state.touch.take() else {
+                    return;
+                };
+                drop(state);
+                if touch.scrolling {
+                    return;
+                }
+                let position = touch.start;
+                touch
+                    .window
+                    .handle_input(PlatformInput::MouseMove(MouseMoveEvent {
+                        position,
+                        pressed_button: None,
+                        modifiers,
+                    }));
+                touch
+                    .window
+                    .handle_input(PlatformInput::MouseDown(MouseDownEvent {
+                        button: MouseButton::Left,
+                        position,
+                        modifiers,
+                        click_count: 1,
+                        first_mouse: false,
+                    }));
+                touch
+                    .window
+                    .handle_input(PlatformInput::MouseUp(MouseUpEvent {
+                        button: MouseButton::Left,
+                        position,
+                        modifiers,
+                        click_count: 1,
+                    }));
+            }
+            wl_touch::Event::Cancel => state.touch = None,
+            _ => {}
         }
     }
 }
@@ -3130,6 +3275,28 @@ mod tests {
     use std::cell::Cell;
 
     use super::*;
+
+    #[test]
+    fn a_touch_scrolls_only_once_it_leaves_the_tap_slop_and_then_follows_the_finger() {
+        let start = point(px(100.0), px(100.0));
+        let mut touch = TouchPoint {
+            id: 0,
+            window: (),
+            start,
+            position: start,
+            scrolling: false,
+        };
+        assert_eq!(touch.move_to(point(px(106.0), px(92.0))), None);
+        assert_eq!(
+            touch.move_to(point(px(100.0), px(80.0))),
+            Some(point(px(0.0), px(-20.0)))
+        );
+        assert_eq!(
+            touch.move_to(point(px(100.0), px(95.0))),
+            Some(point(px(0.0), px(15.0)))
+        );
+        assert!(touch.scrolling);
+    }
 
     #[test]
     fn rejects_required_globals_below_supported_versions() {
