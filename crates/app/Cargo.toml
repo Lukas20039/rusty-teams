@@ -32,6 +32,7 @@ chrono.workspace = true
 directories.workspace = true
 gpui-kit.workspace = true
 regex.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 reqwest_client.workspace = true
 graph.workspace = true
 libloading = "0.8"
@@ -49,6 +50,7 @@ tokio.workspace = true
 url.workspace = true
 uuid.workspace = true
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
+hayro = "0.9.0"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

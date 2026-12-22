@@ -186,6 +186,7 @@ pub struct NotificationCenter {
     _activity_observation: Subscription,
     _appearance_observation: Subscription,
     _locale_observation: Subscription,
+    _mail_unread_observation: Subscription,
     _agent_subscription: Option<Subscription>,
     started_at: DateTime<Utc>,
     known_proposals: HashSet<String>,
@@ -233,6 +234,10 @@ impl NotificationCenter {
             sources.push(Source::watch(state, cx));
         }
         let activity_observation = cx.observe(&activity, |this, _, cx| this.refresh_badge(cx));
+        let mail_unread_observation =
+            cx.observe_global::<crate::views::mail_page::MailUnread>(|this, cx| {
+                this.refresh_badge(cx)
+            });
         let agent_subscription = crate::agents::runs_handle(cx).map(|runs| {
             cx.subscribe(&runs, |this, runs, event: &AgentRunsEvent, cx| {
                 if let AgentRunsEvent::Finished(run_id) = event
@@ -311,6 +316,7 @@ impl NotificationCenter {
             _activity_observation: activity_observation,
             _appearance_observation: appearance_observation,
             _locale_observation: locale_observation,
+            _mail_unread_observation: mail_unread_observation,
             _agent_subscription: agent_subscription,
             waker,
         };
@@ -885,6 +891,31 @@ impl NotificationCenter {
             .push_agent(toast, &run.conversation_id, &run.message_id, now);
         if let Some(model) = self.stack.get_mut(id) {
             model.time = crate::format::clock_label(&chrono::Local::now());
+        }
+        if decision.sound && !self.app.read(cx).mode.demo {
+            self.play_notification_sound(cx);
+        }
+        self.sync_windows(cx);
+    }
+
+    pub fn present_mail(
+        &mut self,
+        message_id: &str,
+        sender: &str,
+        text: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let decision = self.own_feature_decision(cx);
+        if !decision.toast {
+            return;
+        }
+        let id = self
+            .stack
+            .push_mail(message_id, sender, text, Instant::now());
+        if let Some(model) = self.stack.get_mut(id) {
+            model.time = chrono::Local::now()
+                .format(crate::format::clock_format())
+                .to_string();
         }
         if decision.sound && !self.app.read(cx).mode.demo {
             self.play_notification_sound(cx);
@@ -2173,6 +2204,7 @@ impl NotificationCenter {
             activity.feed(),
             state.directory.section_settings.adaptive_rail(),
         ) + crate::agent_api::unseen_proposal_count(cx)
+            + crate::views::mail_page::mail_unread(cx)
     }
 
     fn refresh_badge(&mut self, cx: &mut Context<Self>) {
@@ -2372,6 +2404,23 @@ impl NotificationCenter {
 
     pub fn activate(&mut self, id: u64, cx: &mut Context<Self>) {
         if self.is_dismissed(id) {
+            return;
+        }
+        if let Some(message_id) = self
+            .stack
+            .get(id)
+            .filter(|toast| toast.mail)
+            .map(|toast| toast.message_id.clone())
+        {
+            self.drop_toast(id, cx);
+            self.raise_main_window(cx);
+            cx.set_global(crate::views::mail_page::MailFocus(Some(message_id)));
+            cx.refresh_windows();
+            self.main_window
+                .update(cx, |_, window, cx| {
+                    window.dispatch_action(Box::new(crate::views::shortcuts::OpenMail), cx)
+                })
+                .ok();
             return;
         }
         if let Some((org, conversation_id)) = self

@@ -202,6 +202,8 @@ pub struct ToastModel {
     pub org: Option<app_base::orgs::Org>,
     /// The loaded org whose state the message came from, when the window does not show it.
     pub source: Option<gpui_kit::Entity<crate::app_state::AppState>>,
+    /// A new Outlook mail; `message_id` holds the mail id and clicking opens it on the Mail page.
+    pub mail: bool,
 }
 
 impl ToastModel {
@@ -226,6 +228,7 @@ impl ToastModel {
         self.agent.is_none()
             && !self.status_change
             && !self.watched()
+            && !self.mail
             && !self.dismissed
             && !self.is_leaving()
     }
@@ -314,6 +317,7 @@ impl ToastStack {
             urgent: incoming.is_urgent(),
             org: None,
             source: None,
+            mail: false,
         });
         PushOutcome {
             id: self.next_id,
@@ -355,6 +359,7 @@ impl ToastStack {
             urgent: false,
             org: None,
             source: None,
+            mail: false,
         });
         self.next_id
     }
@@ -393,6 +398,7 @@ impl ToastStack {
             urgent: false,
             org: None,
             source: None,
+            mail: false,
         });
         self.next_id
     }
@@ -433,6 +439,39 @@ impl ToastStack {
             urgent: false,
             org: Some(message.org.clone()),
             source: None,
+            mail: false,
+        });
+        self.next_id
+    }
+
+    pub fn push_mail(&mut self, message_id: &str, sender: &str, text: &str, now: Instant) -> u64 {
+        self.next_id += 1;
+        let queued = self.toasts.len() >= MAX_VISIBLE;
+        self.toasts.push(ToastModel {
+            id: self.next_id,
+            conversation_id: String::new(),
+            message_id: message_id.to_owned(),
+            kind: ChatKind::Direct,
+            chat_title: String::new(),
+            sender_id: None,
+            sender_name: sender.to_owned(),
+            preview: Preview::Text(text.to_owned()),
+            mentions_me: false,
+            count: 1,
+            timer: ToastTimer::new(now, false),
+            reply: ReplyState::Closed,
+            reply_text: String::new(),
+            hovered: false,
+            time: String::new(),
+            queued,
+            dismissed: false,
+            fade: Fade::new(0., 1., now, FADE_IN, Curve::Linear),
+            agent: None,
+            status_change: false,
+            urgent: false,
+            org: None,
+            source: None,
+            mail: true,
         });
         self.next_id
     }

@@ -294,6 +294,7 @@ mod tests {
             urgent,
             org: None,
             source: None,
+            mail: false,
         }
     }
 

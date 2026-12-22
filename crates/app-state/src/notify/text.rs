@@ -114,6 +114,7 @@ mod tests {
             urgent: false,
             org: None,
             source: None,
+            mail: false,
         }
     }
 

@@ -115,6 +115,8 @@ pub enum SidebarTab {
     Channels,
     Calendar,
     Calls,
+    OneDrive,
+    Mail,
     Agents,
 }
 
@@ -126,6 +128,8 @@ impl SidebarTab {
             SidebarTab::Channels => tr("rail.teams"),
             SidebarTab::Calendar => tr("rail.calendar"),
             SidebarTab::Calls => tr("rail.calls"),
+            SidebarTab::OneDrive => tr("rail.onedrive"),
+            SidebarTab::Mail => tr("rail.mail"),
             SidebarTab::Agents => tr("rail.agents"),
         }
     }
@@ -138,6 +142,8 @@ impl SidebarTab {
             SidebarTab::Channels => "channels",
             SidebarTab::Calendar => "calendar",
             SidebarTab::Calls => "calls",
+            SidebarTab::OneDrive => "onedrive",
+            SidebarTab::Mail => "mail",
             SidebarTab::Agents => "agents",
         }
     }
@@ -149,6 +155,8 @@ impl SidebarTab {
             SidebarTab::Channels,
             SidebarTab::Calendar,
             SidebarTab::Calls,
+            SidebarTab::OneDrive,
+            SidebarTab::Mail,
             SidebarTab::Agents,
         ]
         .into_iter()
@@ -561,6 +569,14 @@ impl SidebarView {
         self.open_tab(SidebarTab::Calls, cx);
     }
 
+    pub fn show_onedrive(&mut self, cx: &mut Context<Self>) {
+        self.open_tab(SidebarTab::OneDrive, cx);
+    }
+
+    pub fn show_mail(&mut self, cx: &mut Context<Self>) {
+        self.open_tab(SidebarTab::Mail, cx);
+    }
+
     pub fn show_calendar(&mut self, cx: &mut Context<Self>) {
         self.open_tab(SidebarTab::Calendar, cx);
     }
@@ -582,7 +598,9 @@ impl SidebarView {
             SidebarTab::Calendar => state.calendar_available(),
             SidebarTab::Channels => state.mode.capabilities().teams_and_channels,
             SidebarTab::Calls => state.mode.capabilities().calls(),
-            SidebarTab::Activity | SidebarTab::Chats => true,
+            SidebarTab::Activity | SidebarTab::Chats | SidebarTab::OneDrive | SidebarTab::Mail => {
+                true
+            }
         }
     }
 
@@ -659,6 +677,8 @@ impl SidebarView {
             SidebarTab::Activity
             | SidebarTab::Calendar
             | SidebarTab::Calls
+            | SidebarTab::OneDrive
+            | SidebarTab::Mail
             | SidebarTab::Agents => None,
         };
         if let Some(selection) = selection {
@@ -2455,7 +2475,9 @@ impl Render for SidebarView {
                 Some(panel) => panel.clone().into_any_element(),
                 None => div().into_any_element(),
             },
-            SidebarTab::Calls | SidebarTab::Calendar => div().into_any_element(),
+            SidebarTab::Calls | SidebarTab::Calendar | SidebarTab::OneDrive | SidebarTab::Mail => {
+                div().into_any_element()
+            }
         };
         let header = match self.tab {
             SidebarTab::Chats => Some(
@@ -2481,7 +2503,11 @@ impl Render for SidebarView {
                     .child(self.channel_filter_bar(cx)),
             ),
             SidebarTab::Agents => Some(page_header(&self.tab.title())),
-            SidebarTab::Activity | SidebarTab::Calls | SidebarTab::Calendar => None,
+            SidebarTab::Activity
+            | SidebarTab::Calls
+            | SidebarTab::Calendar
+            | SidebarTab::OneDrive
+            | SidebarTab::Mail => None,
         };
         v_flex()
             .debug_selector(|| "shell/islands/sidebar".into())

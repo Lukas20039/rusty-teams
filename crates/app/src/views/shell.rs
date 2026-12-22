@@ -21,8 +21,10 @@ use super::conversation::{ConversationView, hosted_conversation};
 use super::dialog_overlay::render_task_dialog;
 use super::forward_dialog::{ForwardDialog, ForwardDialogEvent};
 use super::lightbox::Lightbox;
+use super::mail_page::MailPage;
 use super::manage_team_page::ManageTeamPage;
 use super::notice_toast::NoticeToasts;
+use super::onedrive_page::OneDrivePage;
 use super::profile_card::{ProfileCard, ProfileCardEvent};
 use super::quick_view_pane::{QuickViewEvent, QuickViewPane};
 use super::rail::RailView;
@@ -30,10 +32,10 @@ use super::shortcuts::{
     ClearChatFilters, DeclineCall, FilterMeetingChats, FilterMutedChats, FilterNonMeetingChats,
     FilterUnreadChats, FindInChat, HangUpCall, JoinMeetingFromToast, JumpToLastReadOrNewest,
     NextConversation, OpenActivity, OpenAgents, OpenCalendar, OpenCallsTab, OpenChannelsTab,
-    OpenChatFilter, OpenChatsTab, OpenLobbyList, OpenSaved, OpenSettings, PopOutSelectedChat,
-    PreviousConversation, PushToTalk, Scope, ShowShortcuts, StartAudioCall, StartVideoCall,
-    ToggleCallCamera, ToggleCallHand, ToggleCallShare, ZoomIn, ZoomOut, ZoomReset, ZoomShareIn,
-    ZoomShareOut, ZoomShareReset,
+    OpenChatFilter, OpenChatsTab, OpenLobbyList, OpenMail, OpenOneDrive, OpenSaved, OpenSettings,
+    PopOutSelectedChat, PreviousConversation, PushToTalk, Scope, ShowShortcuts, StartAudioCall,
+    StartVideoCall, ToggleCallCamera, ToggleCallHand, ToggleCallShare, ZoomIn, ZoomOut, ZoomReset,
+    ZoomShareIn, ZoomShareOut, ZoomShareReset,
 };
 use super::shortcuts_dialog::{ShortcutsDialog, ShortcutsDialogEvent};
 use super::sidebar::{SidebarEvent, SidebarTab, SidebarView};
@@ -156,6 +158,9 @@ fn opening_link_text(url: &str) -> String {
 }
 
 fn inline_image(url: &str, cx: &App) -> Option<std::path::PathBuf> {
+    if let Some(path) = url.strip_prefix("file://") {
+        return Some(path.into());
+    }
     let handle = cx.try_global::<crate::app_state::AppHandle>()?;
     let entry = handle.0.read(cx).directory.image(url)?;
     Some(entry.path.clone())
@@ -276,6 +281,8 @@ pub struct AppShell {
     calls_page: Entity<CallsPage>,
     calendar_shown: bool,
     calls_shown: bool,
+    onedrive_page: Entity<OneDrivePage>,
+    mail_page: Entity<MailPage>,
     shown_quick_view: Option<QuickView>,
     conversation: Entity<ConversationView>,
     switcher: Option<Entity<Switcher>>,
@@ -438,6 +445,8 @@ impl AppShell {
         let quick_pane = cx.new(|cx| QuickViewPane::new(state.clone(), activity.clone(), cx));
         let manage_team_page = cx.new(|cx| ManageTeamPage::new(state.clone(), window, cx));
         let calls_page = cx.new(|cx| CallsPage::new(state.clone(), window, cx));
+        let onedrive_page = cx.new(|_| OneDrivePage::new(state.clone()));
+        let mail_page = cx.new(|cx| MailPage::new(state.clone(), cx));
         let agents_panel = crate::agents::runs_handle(cx)
             .map(|runs| cx.new(|cx| crate::agents::AgentsPanel::new(runs, cx)));
         let agents_subscription = agents_panel.as_ref().map(|panel| {
@@ -596,6 +605,7 @@ impl AppShell {
                 (notifications, call_windows)
             }
         };
+        mail_page.update(cx, |page, _| page.set_notifications(notifications.clone()));
         let user_input = cx.global::<UserInputHandle>().0.clone();
         let escape_observation = cx.observe_keystrokes(|this, event, _, cx| {
             this.user_input.touch();
@@ -644,6 +654,8 @@ impl AppShell {
             calls_page,
             calendar_shown: false,
             calls_shown: false,
+            onedrive_page,
+            mail_page,
             shown_quick_view: None,
             conversation,
             switcher: None,
@@ -1461,6 +1473,7 @@ impl AppShell {
         calendar_open: bool,
         quick_view_open: bool,
         calls_open: bool,
+        side_page: Option<AnyView>,
         manage_team_open: bool,
         window: &Window,
         cx: &mut Context<Self>,
@@ -1498,28 +1511,37 @@ impl AppShell {
                         )
                     }),
             )
-            .child(match () {
-                _ if calls_open => self
-                    .calls_page
-                    .clone()
-                    .cached(StyleRefinement::default().flex_1().min_w_0().h_full())
+            .child(match side_page {
+                Some(page) => div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .overflow_hidden()
+                    .child(page)
                     .into_any_element(),
-                _ if manage_team_open => self
-                    .manage_team_page
-                    .clone()
-                    .cached(StyleRefinement::default().flex_1().min_w_0().h_full())
-                    .into_any_element(),
-                _ if quick_view_open => self
-                    .quick_pane
-                    .clone()
-                    .cached(StyleRefinement::default().flex_1().min_w_0().h_full())
-                    .into_any_element(),
-                _ if calendar_open => self
-                    .calendar
-                    .clone()
-                    .cached(StyleRefinement::default().flex_1().min_w_0().h_full())
-                    .into_any_element(),
-                _ => hosted_conversation(self.conversation.clone(), cx).into_any_element(),
+                None => match () {
+                    _ if calls_open => self
+                        .calls_page
+                        .clone()
+                        .cached(StyleRefinement::default().flex_1().min_w_0().h_full())
+                        .into_any_element(),
+                    _ if manage_team_open => self
+                        .manage_team_page
+                        .clone()
+                        .cached(StyleRefinement::default().flex_1().min_w_0().h_full())
+                        .into_any_element(),
+                    _ if quick_view_open => self
+                        .quick_pane
+                        .clone()
+                        .cached(StyleRefinement::default().flex_1().min_w_0().h_full())
+                        .into_any_element(),
+                    _ if calendar_open => self
+                        .calendar
+                        .clone()
+                        .cached(StyleRefinement::default().flex_1().min_w_0().h_full())
+                        .into_any_element(),
+                    _ => hosted_conversation(self.conversation.clone(), cx).into_any_element(),
+                },
             });
         if show_sidebar {
             self.resizable_list(islands, rail, list_width, cx)
@@ -1586,17 +1608,25 @@ impl Render for AppShell {
         let calendar_tab = self.sidebar.read(cx).tab() == SidebarTab::Calendar;
         let chats_tab = self.sidebar.read(cx).tab() == SidebarTab::Chats;
         let calls_tab = self.sidebar.read(cx).tab() == SidebarTab::Calls;
+        let side_page: Option<AnyView> = match self.sidebar.read(cx).tab() {
+            SidebarTab::OneDrive => Some(self.onedrive_page.clone().into()),
+            SidebarTab::Mail => Some(self.mail_page.clone().into()),
+            _ => None,
+        };
+        let onedrive_open = side_page.is_some();
         let splash = self.render_splash(window, cx);
         let calendar_open = calendar_tab;
         let calls_open = calls_tab;
-        let show_sidebar = !calendar_open && !calls_open;
+        let show_sidebar = !calendar_open && !calls_open && !onedrive_open;
         let quick_view_open = chats_tab && self.state.read(cx).quick_view.is_some();
-        let manage_team_open =
-            !calendar_tab && !calls_tab && self.state.read(cx).manage_team.is_some();
+        let manage_team_open = !calendar_tab
+            && !calls_tab
+            && !onedrive_open
+            && self.state.read(cx).manage_team.is_some();
         self.sync_shown(
             calendar_open,
             calls_open,
-            calendar_open || calls_open || quick_view_open || manage_team_open,
+            calendar_open || calls_open || onedrive_open || quick_view_open || manage_team_open,
             cx,
         );
         let show_apps = rail_folded.then(|| self.show_apps_button(cx));
@@ -1781,6 +1811,15 @@ impl Render for AppShell {
                 this.sidebar
                     .update(cx, |sidebar, cx| sidebar.show_channels(cx));
             }))
+            .on_action(cx.listener(|this, _: &OpenMail, window, cx| {
+                this.close_lightbox(window, cx);
+                this.sidebar.update(cx, |sidebar, cx| sidebar.show_mail(cx));
+            }))
+            .on_action(cx.listener(|this, _: &OpenOneDrive, window, cx| {
+                this.close_lightbox(window, cx);
+                this.sidebar
+                    .update(cx, |sidebar, cx| sidebar.show_onedrive(cx));
+            }))
             .on_action(cx.listener(|this, _: &OpenCallsTab, window, cx| {
                 this.close_lightbox(window, cx);
                 this.sidebar
@@ -1883,6 +1922,7 @@ impl Render for AppShell {
                             calendar_open,
                             quick_view_open,
                             calls_open,
+                            side_page,
                             manage_team_open,
                             window,
                             cx,

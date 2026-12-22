@@ -417,6 +417,105 @@ impl Graph {
         Ok(decode_binary(download_url, answer)?.bytes)
     }
 
+    /// An Office document converted to PDF by SharePoint.
+    pub async fn drive_item_pdf(&self, drive_id: &str, item_id: &str) -> Result<Vec<u8>> {
+        let url = urls::drive_item_pdf(drive_id, item_id);
+        let request = Request::binary_get(&url);
+        let answer = self
+            .session()
+            .batch(std::slice::from_ref(&request), &Scope::graph(FILES_SCOPE))
+            .await?
+            .remove(0);
+        Ok(decode_binary(&url, answer)?.bytes)
+    }
+
+    pub async fn drive_item_etag(&self, drive_id: &str, item_id: &str) -> Result<String> {
+        let answer = self
+            .session()
+            .request(
+                Method::Get,
+                &urls::drive_item_etag(drive_id, item_id),
+                &Scope::graph(FILES_SCOPE),
+                None,
+            )
+            .await?;
+        answer.body["eTag"]
+            .as_str()
+            .map(str::to_owned)
+            .ok_or_else(|| Error::Decode("a drive item without an eTag".into()))
+    }
+
+    /// Replaces the content of an existing file, unless it changed online since `etag` was read.
+    pub async fn replace_file(
+        &self,
+        drive_id: &str,
+        item_id: &str,
+        bytes: &[u8],
+        etag: &str,
+    ) -> Result<UploadedFile> {
+        if bytes.is_empty() {
+            return Err(Error::EmptyUpload);
+        }
+        let scope = Scope::graph(FILES_SCOPE);
+        let mut request = Request::with_body(
+            Method::Post,
+            urls::item_upload_session(drive_id, item_id),
+            json!({"item": {"@microsoft.graph.conflictBehavior": "replace"}}),
+        );
+        request
+            .headers
+            .push(("If-Match".to_owned(), etag.to_owned()));
+        let created = match self.session().send(request, &scope).await {
+            Err(session::Error::Api { status: 412, .. }) => return Err(Error::ChangedOnline),
+            other => other?,
+        };
+        let upload_url = created
+            .body
+            .get("uploadUrl")
+            .and_then(Value::as_str)
+            .ok_or_else(|| Error::Upload("no upload URL in the answer".into()))?
+            .to_owned();
+        let session = self.session();
+        let mut guard = SessionGuard {
+            session: session.clone(),
+            url: upload_url.clone(),
+            armed: true,
+        };
+        let total = bytes.len() as u64;
+        let (mut offset, mut failures) = (0, 0);
+        while offset < total {
+            let (start, end) = chunk_range_at(offset, total);
+            let request = Request::anonymous_bytes(
+                Method::Put,
+                upload_url.clone(),
+                vec![("Content-Range".to_owned(), content_range(start, end, total))],
+                STANDARD.encode(&bytes[start as usize..=end as usize]),
+            );
+            match session.send(request, &scope).await {
+                Ok(answer) if matches!(answer.status, 200 | 201) => {
+                    guard.disarm();
+                    return finished_item(answer.body);
+                }
+                Ok(_) => {
+                    failures = 0;
+                    offset = end + 1;
+                }
+                Err(error) => {
+                    failures += 1;
+                    if failures > MAX_CHUNK_RETRIES {
+                        return Err(error.into());
+                    }
+                    if let Some(next) = resume_offset(session, &upload_url, &scope).await {
+                        offset = next.min(total);
+                    }
+                }
+            }
+        }
+        Err(Error::Upload(
+            "the last chunk did not finish the upload".into(),
+        ))
+    }
+
     pub async fn delete_uploaded(&self, file: &UploadedFile) -> Result<()> {
         self.drive_session(file.home_drive)?
             .request(

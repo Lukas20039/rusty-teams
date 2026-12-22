@@ -348,6 +348,10 @@ impl ConversationView {
                             .filter(|_| self.shared.new_folder_open),
                         status: status.as_deref(),
                         download_states: self.library_download_states(),
+                        lead: None,
+                        web_label: &tr("shared_tab.open_sharepoint"),
+                        empty: &tr("shared_tab.empty_library"),
+                        hide_sizes: false,
                     },
                     &run,
                 )
